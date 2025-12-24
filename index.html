@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Balloon Pop Game 🎈</title>
+<style>
+  body {
+    margin: 0;
+    overflow: hidden;
+    font-family: 'Arial', sans-serif;
+    height: 100vh; 
+    width: 100vw;  
+    transition: background-color 0.15s; /* ADDED: Transition for the flash */
+    
+    /* Background Stack: Sun Glow, Sun Core, Sky */
+    background: 
+      /* 1. Sun Glow/Aura (Large, soft orange layer) */
+      radial-gradient(100px circle at 85% 15%, rgba(255, 152, 0, 0.5) 0%, rgba(255, 152, 0, 0) 100%),
+      /* 2. Sun Core (Smaller, bright yellow disc) */
+      radial-gradient(50px circle at 85% 15%, #ffeb3b 0%, #ffeb3b 50px, rgba(255, 255, 255, 0) 55px),
+      /* 3. Sky Gradient */
+      linear-gradient(to bottom, #7ddcfc 0%, #3083ec 100%);
+      
+    background-size: 100% 100%, 100% 100%, 100% 100%;
+    background-position: 0 0, 0 0, 0 0;
+    background-repeat: no-repeat, no-repeat, no-repeat; 
+  }
+
+  /* ADDED: Red Flash Effect */
+  body.missed-flash {
+    background-color: rgba(255, 0, 0, 0.4); 
+  }
+
+  /* Ground Layers (Pixelated Grass, Dirt, and Soil) */
+  #ground {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 200px; 
+    z-index: 5; 
+    
+    background: 
+        #4d783d, 
+        repeating-linear-gradient(90deg, #3a592c, #3a592c 2px, transparent 2px, transparent 10px),
+        repeating-linear-gradient(0deg, #6aa84f, #6aa84f 2px, transparent 2px, transparent 10px),
+        repeating-linear-gradient(0deg, #b07c57, #b07c57 4px, #965a3c 4px, #965a3c 8px),
+        #7c4830; 
+
+    background-size: 
+        100% 120px, 100% 120px, 100% 120px, 
+        100% 40px,  
+        100% 40px;  
+
+    background-position: 
+        0 calc(100% - 120px), 
+        0 calc(100% - 120px), 
+        0 calc(100% - 120px), 
+        0 calc(100% - 40px),  
+        0 100%;               
+        
+    background-repeat: no-repeat, repeat, repeat, repeat-x, no-repeat; 
+  }
+
+  /* Game UI Styles */
+  #scoreboard {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    color: #fff;
+    font-size: 20px;
+    z-index: 10;
+    background: rgba(0, 0, 0, 0.5); 
+    padding: 10px 15px;
+    border-radius: 8px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.2);
+  }
+
+  #livesDisplayContainer {
+    position: fixed;
+    top: 10px;
+    right: 10px;
+    color: #fff;
+    font-size: 20px;
+    z-index: 10;
+    background: rgba(0, 0, 0, 0.5); 
+    padding: 10px 15px;
+    border-radius: 8px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.2);
+  }
+
+  #comboDisplay {
+    position: fixed;
+    top: 60px; 
+    left: 10px;
+    color: #ffeb3b; 
+    font-size: 24px;
+    font-weight: bold;
+    z-index: 10;
+    text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.7);
+    opacity: 0;
+    transition: opacity 0.5s, transform 0.2s;
+  }
+  
+  /* Balloon Styles */
+  .balloon {
+    position: absolute;
+    bottom: -100px;
+    border-radius: 50% 50% 45% 45%;
+    cursor: pointer;
+    box-shadow: inset -5px -10px rgba(0,0,0,0.2);
+    transition: transform 0.1s, opacity 0.1s; 
+    will-change: transform; 
+  }
+
+  .balloon::after {
+    content: "";
+    position: absolute;
+    bottom: -10px;
+    left: 50%;
+    width: 2px;
+    height: 20px;
+    background: #333;
+    transform: translateX(-50%);
+  }
+
+  .pop {
+    animation: burst 0.2s forwards;
+    pointer-events: none; 
+  }
+
+  @keyframes burst {
+    0% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.3); opacity: 0.8; } 
+    100% { transform: scale(0.1); opacity: 0; } 
+  }
+
+  /* Game Over Screen Styles */
+  #gameOverScreen {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.8); 
+    z-index: 100;
+    display: none; 
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+  }
+
+  #gameOverScreen h1 {
+    font-size: 72px;
+    color: #fff;
+    margin-bottom: 20px;
+    /* REVISED: Dimmer Neon Effect */
+    text-shadow: 
+      0 0 3px #fff,
+      0 0 8px #fff,
+      0 0 15px #fff,
+      0 0 30px #00a, /* Dimmer blue */
+      0 0 50px #00a, 
+      0 0 60px #00a; /* Smaller spread */
+  }
+
+  #finalScoreDisplay {
+    font-size: 36px;
+    color: #ffeb3b;
+    margin-bottom: 40px;
+    font-weight: bold;
+  }
+
+  #gameOverRestartBtn {
+    background: #ff4b5c;
+    color: #fff;
+    border: none;
+    padding: 15px 30px;
+    font-size: 24px;
+    border-radius: 12px; 
+    cursor: pointer;
+    transition: 0.2s;
+    box-shadow: 0 6px 10px rgba(0, 0, 0, 0.4);
+    font-weight: bold;
+  }
+
+  #gameOverRestartBtn:hover {
+    background: #ff2e44;
+    transform: translateY(-2px);
+  }
+</style>
+</head>
+<body>
+
+<div id="ground"></div>
+
+<div id="scoreboard">
+  🎈 Score: <span id="score">0</span> |
+  🏆 High Score: <span id="highScore">0</span>
+</div>
+
+<div id="livesDisplayContainer">
+  ❤️ Lives: <span id="lives">3</span>
+</div>
+
+<div id="comboDisplay"></div>
+
+<div id="gameOverScreen">
+    <h1>GAME OVER</h1>
+    <div id="finalScoreDisplay"></div>
+    <button id="gameOverRestartBtn">Restart</button>
+</div>
+
+<audio id="popSound" preload="auto">
+  <source src="https://actions.google.com/sounds/v1/cartoon/pop.ogg" type="audio/ogg">
+  <source src="https://actions.google.com/sounds/v1/cartoon/pop.mp3" type="audio/mpeg">
+</audio>
+
+<script>
+  const body = document.body; // ADDED: reference to body for flash
+  const scoreDisplay = document.getElementById('score');
+  const highScoreDisplay = document.getElementById('highScore');
+  const livesDisplay = document.getElementById('lives');
+  const comboDisplay = document.getElementById('comboDisplay');
+  const popSound = document.getElementById('popSound');
+  const gameOverScreen = document.getElementById('gameOverScreen');
+  const finalScoreDisplay = document.getElementById('finalScoreDisplay');
+  const gameOverRestartBtn = document.getElementById('gameOverRestartBtn');
+
+  let score = 0;
+  let highScore = localStorage.getItem('balloonHighScore') || 0;
+  highScoreDisplay.textContent = highScore;
+
+  let lives = 3; 
+  
+  let balloonInterval;
+  let spawnRate = 1000; 
+  const minSpawnRate = 400; 
+  
+  let combo = 0; 
+  let lastPopTime = 0;
+  const comboThreshold = 1000; 
+
+  function randomColor() {
+    const colors = ['#ff4b5c', '#ffcd3c', '#59c9a5', '#5d8bf4', '#f78fb3'];
+    return colors[Math.floor(Math.random() * colors.length)];
+  }
+
+  function updateCombo(now) {
+    if (now - lastPopTime < comboThreshold) {
+      combo++;
+    } else {
+      combo = 1; 
+    }
+    lastPopTime = now;
+
+    if (combo > 1) {
+        comboDisplay.textContent = `Combo x${combo}!`;
+        comboDisplay.style.opacity = 1;
+        comboDisplay.style.transform = 'scale(1.1)';
+        
+        clearTimeout(comboDisplay.timer);
+        comboDisplay.timer = setTimeout(() => {
+            comboDisplay.style.opacity = 0;
+            comboDisplay.style.transform = 'scale(1)';
+        }, 800);
+    } else {
+        comboDisplay.style.opacity = 0;
+    }
+  }
+
+  function increaseDifficulty() {
+    if (spawnRate > minSpawnRate) {
+      spawnRate -= 10; 
+      clearInterval(balloonInterval);
+      balloonInterval = setInterval(createBalloon, spawnRate);
+    }
+  }
+
+  function deductLife() {
+      lives--;
+      livesDisplay.textContent = lives;
+      
+      // ADDED: Red flash logic
+      body.classList.add('missed-flash');
+      setTimeout(() => {
+        body.classList.remove('missed-flash');
+      }, 150); // Flash duration
+      
+      if (lives === 0) {
+          gameOver();
+      }
+  }
+
+  function gameOver() {
+      clearInterval(balloonInterval);
+      document.querySelectorAll('.balloon').forEach(b => b.remove()); 
+      comboDisplay.style.opacity = 0;
+
+      // Show Game Over Screen
+      finalScoreDisplay.textContent = `Final Score: ${score}`;
+      gameOverScreen.style.display = 'flex';
+      
+      clearInterval(balloonInterval); 
+  }
+
+  function createBalloon() {
+    if (lives <= 0) return;
+
+    const balloon = document.createElement('div');
+    balloon.classList.add('balloon');
+    
+    const size = Math.random() * 20 + 60; 
+    balloon.style.width = size + 'px';
+    balloon.style.height = (size * 1.33) + 'px'; 
+
+    balloon.style.left = Math.random() * (window.innerWidth - size) + 'px';
+    balloon.style.backgroundColor = randomColor();
+
+    document.body.appendChild(balloon);
+
+    let baseSpeed = 2; 
+    let speedRange = 3; 
+
+    // Speed increase at score 20
+    if (score >= 20) {
+        baseSpeed = 3; 
+        speedRange = 4; 
+    }
+    
+    const riseSpeed = Math.random() * speedRange + baseSpeed; 
+    let position = -100;
+
+    function moveUp() {
+      if (!document.body.contains(balloon)) return;
+
+      if (lives <= 0) {
+        balloon.remove();
+        return;
+      }
+
+      position += riseSpeed;
+      balloon.style.bottom = position + 'px';
+      
+      if (position > window.innerHeight + 100) {
+        balloon.remove();
+        
+        // Deduct life for missed balloon
+        deductLife(); 
+        
+        // Missed balloon also breaks combo 
+        combo = 0; 
+        comboDisplay.style.opacity = 0;
+      } else {
+        requestAnimationFrame(moveUp);
+      }
+    }
+
+    balloon.addEventListener('click', (event) => {
+      event.stopPropagation(); 
+      
+      popSound.currentTime = 0;
+      popSound.play();
+      balloon.classList.add('pop');
+      
+      const now = Date.now();
+      updateCombo(now);
+      
+      let points = 1;
+      if (combo > 1) {
+          points += (combo * 0.5); 
+      }
+      
+      score += Math.floor(points);
+      scoreDisplay.textContent = score;
+      
+      if (score > highScore) {
+        highScore = score;
+        localStorage.setItem('balloonHighScore', highScore);
+        highScoreDisplay.textContent = highScore;
+      }
+
+      if (score % 5 === 0) { 
+        increaseDifficulty();
+      }
+
+      // Remove after animation completes
+      setTimeout(() => balloon.remove(), 200);
+    });
+
+    moveUp();
+  }
+
+  function startGame() {
+    // Hide Game Over screen
+    gameOverScreen.style.display = 'none';
+
+    score = 0;
+    combo = 0;
+    lives = 3; 
+    spawnRate = 1000;
+    scoreDisplay.textContent = score;
+    livesDisplay.textContent = lives; 
+    comboDisplay.style.opacity = 0;
+    clearInterval(balloonInterval);
+    document.querySelectorAll('.balloon').forEach(b => b.remove()); 
+    
+    // Start interval
+    balloonInterval = setInterval(createBalloon, spawnRate);
+  }
+
+  function restartGame() {
+    startGame();
+  }
+
+  // Attach restart logic only to the Game Over screen button
+  gameOverRestartBtn.addEventListener('click', restartGame);
+
+  // Start automatically
+  startGame();
+
+  // Pause/Resume logic
+  window.addEventListener('blur', () => {
+    clearInterval(balloonInterval);
+  });
+  window.addEventListener('focus', () => {
+    if (score > 0 && lives > 0 && gameOverScreen.style.display !== 'flex' && !balloonInterval) {
+        balloonInterval = setInterval(createBalloon, spawnRate);
+    }
+  });
+</script>
+
+</body>
+</html>
